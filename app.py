@@ -8,7 +8,7 @@ import joblib
 import pandas as pd
 import streamlit as st
 
-MODEL = Path("model")
+MODEL = Path(__file__).resolve().parent / "model"
 st.set_page_config(page_title="Dry Bean Identifier", page_icon="🫘", layout="wide")
 
 
