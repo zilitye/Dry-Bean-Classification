@@ -11,7 +11,7 @@ The project uses the Dry Bean dataset from the [UCI Machine Learning Repository]
 3. A `StandardScaler` is fitted on the training data and applied to both splits.
 4. Three MLP classifiers are trained and evaluated. The script reports accuracy, macro and weighted precision/recall/F1, and per-class metrics. It also generates exploratory data analysis plots and confusion matrices.
 5. The model with the highest macro F1 score is saved with the scaler, label encoder, feature ranges, and example inputs.
-6. `app.py` loads the saved model artifacts bundled in `model/`. Users enter feature measurements or select a sample bean, then see the predicted variety, confidence, and class-probability chart.
+6. `app.py` loads the saved model artifacts bundled in `model/`. Users can edit measurements or select a sample bean; selecting a sample updates its measurements and immediately refreshes the predicted variety, confidence, and class-probability chart.
 
 ## Tech stack
 

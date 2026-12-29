@@ -14,24 +14,37 @@ st.set_page_config(page_title="Dry Bean Identifier", page_icon="🫘", layout="w
 
 @st.cache_resource
 def load():
+    feature_ranges = json.loads((MODEL / "feature_ranges.json").read_text(encoding="utf-8"))
+    samples = json.loads((MODEL / "samples.json").read_text(encoding="utf-8"))
     return (joblib.load(MODEL / "mlp_model.pkl"), joblib.load(MODEL / "scaler.pkl"),
-            joblib.load(MODEL / "label_encoder.pkl"),
-            json.load(open(MODEL / "feature_ranges.json")),
-            json.load(open(MODEL / "samples.json")))
+            joblib.load(MODEL / "label_encoder.pkl"), feature_ranges, samples)
 
 
 model, scaler, le, meta, samples = load()
 features, ranges = meta["features"], meta["ranges"]
 
 st.title("🫘 Dry Bean Variety Identification System")
-st.caption("MLP neural network trained on the UCI Dry Bean Dataset. Enter grain measurements to predict the variety.")
+st.caption("MLP neural network trained on the UCI Dry Bean Dataset. Edit measurements or select a sample to update the prediction.")
+
+for f in features:
+    st.session_state.setdefault(f"in_{f}", str(round(ranges[f]["mean"], 4)))
+
+
+def load_sample():
+    choice = st.session_state.sample_choice
+    if choice != "(none)":
+        for f in features:
+            st.session_state[f"in_{f}"] = str(float(samples[choice][f]))
+
 
 # demo samples
 st.sidebar.header("Quick demo")
-choice = st.sidebar.selectbox("Load a sample bean", ["(none)"] + list(samples.keys()))
-if st.sidebar.button("Load sample") and choice != "(none)":
-    for f in features:
-        st.session_state[f] = float(samples[choice][f])
+st.sidebar.selectbox(
+    "Load a sample bean",
+    ["(none)"] + list(samples.keys()),
+    key="sample_choice",
+    on_change=load_sample,
+)
 st.sidebar.markdown("Valid ranges are taken from the training data (with a 20% margin).")
 
 # inputs
@@ -42,8 +55,7 @@ for i, f in enumerate(features):
     lo, hi = r["min"], r["max"]
     margin = 0.2 * (hi - lo)
     with cols[i % 4]:
-        txt = st.text_input(f, value=str(st.session_state.get(f, round(r["mean"], 4))),
-                            key=f"in_{f}_{st.session_state.get(f, '')}",
+        txt = st.text_input(f, key=f"in_{f}",
                             help=f"Expected range: {lo:.4g} to {hi:.4g}")
     try:
         v = float(txt)
@@ -55,15 +67,14 @@ for i, f in enumerate(features):
     except ValueError:
         errors.append(f"{f} must be a number.")
 
-if st.button("Predict", type="primary"):
-    if errors:
-        for e in errors:
-            st.error(e)
-    else:
-        X = scaler.transform(pd.DataFrame([values])[features])
-        proba = model.predict_proba(X)[0]
-        label = le.inverse_transform([proba.argmax()])[0]
-        st.success(f"Predicted variety: **{label}** ({proba.max():.1%} confidence)")
-        st.bar_chart(pd.DataFrame({"Probability": proba}, index=le.classes_))
-        if proba.max() < 0.6:
-            st.warning("Low confidence: this bean looks similar to more than one variety.")
+if errors:
+    for e in errors:
+        st.error(e)
+else:
+    X = scaler.transform(pd.DataFrame([values])[features])
+    proba = model.predict_proba(X)[0]
+    label = le.inverse_transform([proba.argmax()])[0]
+    st.success(f"Predicted variety: **{label}** ({proba.max():.1%} confidence)")
+    st.bar_chart(pd.DataFrame({"Probability": proba}, index=le.classes_))
+    if proba.max() < 0.6:
+        st.warning("Low confidence: this bean looks similar to more than one variety.")
