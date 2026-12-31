@@ -113,8 +113,24 @@ ranges = {c: {"min": float(X[c].min()), "max": float(X[c].max()),
               "mean": float(X[c].mean())} for c in features}
 json.dump({"features": features, "ranges": ranges}, open(MODEL / "feature_ranges.json", "w"), indent=2)
 
-# sample rows per class for the app's demo buttons
-samples = df.groupby(target).head(1).set_index(target).to_dict(orient="index")
+# demo samples: the most typical bean of each class (closest to the class median).
+# The first row per class is not usable: it is one of the smallest beans in its class.
+samples = {}
+for name, group in df.groupby(target):
+    z = (group[features] - group[features].median()) / df[features].std()
+    row = group.loc[(z ** 2).sum(axis=1).idxmin()]
+    samples[name.title()] = {**row[features].to_dict(), "Class": name}
+
+# borderline samples: a test bean the model splits almost evenly between two varieties
+proba = models[best].predict_proba(X_te_s)
+order = proba.argsort(axis=1)[:, ::-1]
+for pair in (("SIRA", "DERMASON"), ("BARBUNYA", "CALI")):
+    matches = [i for i in range(len(X_te))
+               if set(le.classes_[order[i, :2]]) == set(pair) and order[i, 0] == y_te[i]]
+    if matches:
+        i = min(matches, key=lambda i: abs(proba[i].max() - 0.52))
+        key = f"Borderline: {pair[0].title()} or {pair[1].title()}"
+        samples[key] = {**X_te.iloc[i].to_dict(), "Class": le.classes_[y_te[i]]}
 json.dump(samples, open(MODEL / "samples.json", "w"), indent=2)
 
 json.dump({"info": info, "best": best, "results": results},
